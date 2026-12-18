@@ -1,7 +1,5 @@
 import numpy as np
 
-from utils import pairwise_distances
-
 class KMeansScratch:
     def __init__(self, n_clusters=3, max_iter=300, tol=1e-4, random_state=42):
         self.n_clusters = n_clusters

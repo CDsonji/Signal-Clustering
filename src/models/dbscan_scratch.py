@@ -1,5 +1,5 @@
 import numpy as np
-from .utils import pairwise_distances
+from ..utils import pairwise_distances
 
 class DBSCANScratch:
     def __init__(self, eps=0.5, min_pts=5):

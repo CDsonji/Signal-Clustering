@@ -1,5 +1,5 @@
 
-from .utils import pairwise_distances
+from ..utils import pairwise_distances
 import numpy as np
 
 class HierarchicalClusteringScratch:

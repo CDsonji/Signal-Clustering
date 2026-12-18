@@ -7,13 +7,13 @@ def load_zebra_finch(path="data/Zebra_finch_data.mat"):
     """
     Load Zebra_finch_data.mat containing:
       - fs: sampling frequency (Hz)
-      - Events: stimulus onset times (ms) and types (1=BOS, 2=Tones, 3=White Noise)
-      - RawSig: raw recorded neural signal
+      - events: stimulus onset times (ms) and types (1=BOS, 2=Tones, 3=White Noise)
+      - rawSig: raw recorded neural signal
     """
     data = loadmat(path)
     fs = float(np.squeeze(data["fs"]))
-    raw_sig = np.squeeze(data["RawSig"]).astype(np.float64)
-    events = data["Events"]
+    raw_sig = np.squeeze(data["rawSig"]).astype(np.float64)
+    events = data["events"]
     return fs, raw_sig, events
 
 

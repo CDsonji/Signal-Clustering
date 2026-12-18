@@ -1,5 +1,5 @@
 import numpy as np
-from src.models import KMeansScratch
+from .k_means_scratch import KMeansScratch
 
 class GMMScratch:
     def __init__(
