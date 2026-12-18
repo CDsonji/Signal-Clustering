@@ -1,10 +1,12 @@
 import numpy as np
 
+
 class KMeansScratch:
-    def __init__(self, n_clusters=3, max_iter=300, tol=1e-4, random_state=42):
+    def __init__(self, n_clusters=3, max_iter=300, tol=1e-4, n_init=10, random_state=42):
         self.n_clusters = n_clusters
         self.max_iter = max_iter
         self.tol = tol
+        self.n_init = n_init
         self.random_state = random_state
         self.centroids_ = None
         self.labels_ = None
@@ -32,18 +34,16 @@ class KMeansScratch:
                 centroids[c] = X[next_idx]
         return centroids
 
-    def fit(self, X):
-        X = np.asarray(X, dtype=np.float64)
-        rng = np.random.default_rng(self.random_state)
-        self.centroids_ = self._init_centroids(X, rng)
+    def _fit_single(self, X, rng):
+        centroids = self._init_centroids(X, rng)
 
         for _ in range(self.max_iter):
             # Assignment step
-            dists = np.linalg.norm(X[:, None, :] - self.centroids_[None, :, :], axis=2)
+            dists = np.linalg.norm(X[:, None, :] - centroids[None, :, :], axis=2)
             labels = np.argmin(dists, axis=1)
 
             # Update step
-            new_centroids = np.empty_like(self.centroids_)
+            new_centroids = np.empty_like(centroids)
             for k in range(self.n_clusters):
                 members = X[labels == k]
                 if len(members) > 0:
@@ -52,14 +52,28 @@ class KMeansScratch:
                     # Reinitialize empty cluster to a random data point
                     new_centroids[k] = X[rng.integers(0, X.shape[0])]
 
-            shift = np.linalg.norm(new_centroids - self.centroids_)
-            self.centroids_ = new_centroids
+            shift = np.linalg.norm(new_centroids - centroids)
+            centroids = new_centroids
             if shift < self.tol:
                 break
 
-        dists = np.linalg.norm(X[:, None, :] - self.centroids_[None, :, :], axis=2)
-        self.labels_ = np.argmin(dists, axis=1)
-        self.inertia_ = float(np.sum(np.min(dists, axis=1) ** 2))
+        dists = np.linalg.norm(X[:, None, :] - centroids[None, :, :], axis=2)
+        labels = np.argmin(dists, axis=1)
+        inertia = float(np.sum(np.min(dists, axis=1) ** 2))
+        return centroids, labels, inertia
+
+    def fit(self, X):
+        X = np.asarray(X, dtype=np.float64)
+        rng = np.random.default_rng(self.random_state)
+
+        best_inertia = np.inf
+        for _ in range(self.n_init):
+            centroids, labels, inertia = self._fit_single(X, rng)
+            if inertia < best_inertia:
+                best_inertia = inertia
+                self.centroids_ = centroids
+                self.labels_ = labels
+                self.inertia_ = inertia
         return self
 
     def fit_predict(self, X):

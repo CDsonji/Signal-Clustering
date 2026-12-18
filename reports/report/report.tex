@@ -1,0 +1,281 @@
+\documentclass[11pt,a4paper]{article}
+
+% --- Packages ---
+\usepackage{textcomp}
+\usepackage{fontspec}
+\setmainfont{Latin Modern Roman}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+% Path to figures exported from the notebook
+\graphicspath{{../}}
+
+% --- Title Block ---
+\title{\textbf{Comparative Evaluation of From-Scratch Clustering Algorithms for Extracellular Spike Sorting}}
+\author{
+    Souroosh Najafi \\
+    Student ID: 402100559 \\
+    Sharif University of Technology \\
+    Course: Learning in Machine and Brain (Instructor: Dr. Reza Ebrahimpour)
+}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+% ==============================================================================
+% ABSTRACT
+% ==============================================================================
+\begin{abstract}
+Extracellular neural recordings capture superposed action potentials from multiple neighboring neurons alongside background physiological and thermal noise. Separating these waveforms into putative single-unit clusters—a process known as spike sorting—is a fundamental step in systems neuroscience. In this study, we implement and evaluate an end-to-end spike-sorting pipeline across two datasets: a continuous raw neural recording from the zebra finch (\texttt{Zebra\_finch\_data.mat}) containing stimulus-evoked activity across three acoustic conditions (Bird's Own Song [BOS], Tones, and White Noise), and a pre-extracted spike waveform dataset (\texttt{Spikes.mat}, $460 \times 60$). Following zero-phase Butterworth bandpass filtering, z-score normalization, amplitude-threshold peak detection, and 2D Principal Component Analysis (PCA) projection, five clustering algorithms were implemented entirely from scratch in Python using NumPy: three classical methods (K-Means, Agglomerative Hierarchical Clustering with Lance--Williams distance-matrix updates, and Self-Organizing Maps [SOM]) and two advanced methods (DBSCAN and Gaussian Mixture Models [GMM] via Expectation--Maximization). Clustering quality is assessed quantitatively using the Silhouette Score, Davies--Bouldin Index, and Calinski--Harabasz Index.
+\end{abstract}
+
+% ==============================================================================
+% 1. INTRODUCTION
+% ==============================================================================
+\section{Introduction}
+
+Understanding how populations of neurons encode sensory stimuli and coordinate behavior relies on accurately attributing recorded extracellular action potentials (spikes) to their originating single units. Because a single microelectrode typically records electrical activity from several nearby neurons simultaneously, the raw voltage trace is a mixture of distinct spike waveforms embedded in low-frequency local field potentials (LFPs), high-frequency thermal noise, and overlapping background activity. \emph{Spike sorting} addresses this blind source separation problem by isolating putative action potentials, extracting low-dimensional waveform features, and partitioning the resulting feature vectors into clusters corresponding to individual neurons.
+
+The performance of a spike-sorting pipeline depends critically on both signal preprocessing and the geometric assumptions of the chosen clustering algorithm. Partitional and centroid-based methods such as K-Means favor compact, roughly spherical clusters of comparable size, whereas probabilistic models such as Gaussian Mixture Models (GMM) accommodate elliptical covariance structures via soft assignments. Density-based methods such as DBSCAN can discover arbitrarily shaped clusters while explicitly labeling low-density outliers as noise, offering robustness against spurious threshold crossings. Meanwhile, Agglomerative Hierarchical Clustering and Self-Organizing Maps (SOM) provide complementary perspectives on nested waveform similarity and topology-preserving neural manifolds, respectively.
+
+In this paper, we present a systematic, from-scratch implementation and comparative evaluation of all five clustering paradigms across two complementary datasets:
+\begin{enumerate}
+    \item \textbf{\texttt{Zebra\_finch\_data.mat}:} A continuous raw extracellular recording accompanied by the sampling rate (\texttt{fs}) and stimulus event markers (\texttt{Events}) denoting onset times (in milliseconds) for three acoustic stimuli: Bird's Own Song (\textbf{BOS}, label 1), pure \textbf{Tones} (label 2), and \textbf{White Noise} (label 3).
+    \item \textbf{\texttt{Spikes.mat}:} A benchmark dataset of 460 pre-extracted spike waveforms sampled at 60 time points each, requiring no prior filtering or peak detection.
+\end{enumerate}
+
+The objectives of this study are to: (i) construct a reproducible preprocessing and spike-detection pipeline for the continuous zebra finch recording; (ii) project both waveform matrices into a two-dimensional feature space via Principal Component Analysis (PCA); (iii) implement K-Means, Hierarchical Clustering (avoiding brute-force recomputation), SOM, DBSCAN, and GMM (EM) without relying on ready-made clustering libraries; (iv) quantitatively compare clustering performance using internal validation indices (Silhouette Score, Davies--Bouldin Index, and Calinski--Harabasz Index); and (v) investigate parameter sensitivity ($k$ in K-Means, and $\varepsilon$/$\text{minPts}$ in DBSCAN) as well as whether distinct spike clusters in the zebra finch recording exhibit stimulus-dependent firing patterns across BOS, Tones, and White Noise.
+
+% ==============================================================================
+% 2. MATERIALS AND METHODS
+% ==============================================================================
+\section{Materials and Methods}
+
+\subsection{Datasets}
+Two extracellular neural datasets are analyzed in this study:
+\begin{itemize}
+    \item \textbf{\texttt{Zebra\_finch\_data.mat}:} A continuous raw recording containing three variables: the sampling frequency $f_s$ (Hz), the raw voltage trace $\mathbf{x}_{\text{raw}}$ (\texttt{RawSig}), and the stimulus event matrix (\texttt{Events}), which records onset times (in milliseconds) and stimulus labels corresponding to Bird's Own Song (\textbf{BOS}, label 1), pure \textbf{Tones} (label 2), and \textbf{White Noise} (label 3).
+    \item \textbf{\texttt{Spikes.mat}:} A pre-extracted benchmark matrix consisting of $460$ spike waveforms, each sampled over $60$ time points ($460 \times 60$). Because these waveforms are already isolated and aligned, preprocessing and spike detection are bypassed for this dataset.
+\end{itemize}
+
+\subsection{Signal Preprocessing}
+Applied exclusively to \texttt{Zebra\_finch\_data.mat}, the raw trace $\mathbf{x}_{\text{raw}}$ is filtered using a 4th-order zero-phase Butterworth bandpass filter ($250\text{--}3000\text{ Hz}$) implemented via forward--backward filtering (\texttt{filtfilt}) to eliminate low-frequency local field potential drift and high-frequency noise without introducing phase distortion. The filtered signal $\mathbf{x}_{\text{filt}}$ is then z-score normalized to zero mean and unit variance:
+\begin{equation}
+    \mathbf{x}_{\text{norm}} = \frac{\mathbf{x}_{\text{filt}} - \mu}{\sigma},
+\end{equation}
+where $\mu$ and $\sigma$ denote the sample mean and standard deviation of $\mathbf{x}_{\text{filt}}$, respectively.
+
+\subsection{Spike Detection and Waveform Extraction}
+Action potentials are detected as local maxima in $\mathbf{x}_{\text{norm}}$ using two criteria:
+\begin{equation}
+    \text{minPeakHeight} = 3\,\sigma_{\text{norm}}, \qquad
+    \text{minPeakDistance} = \left\lfloor \frac{f_s}{1000} \times 1 \right\rfloor \text{ samples},
+\end{equation}
+corresponding to a $3\sigma$ amplitude threshold and a $1\text{ ms}$ refractory separation. Around each valid peak $p$, a 30-sample window $[p - 15,\; p + 15)$ is extracted (discarding peaks too close to signal boundaries), yielding a waveform matrix $\mathbf{W}_{\text{ZF}} \in \mathbb{R}^{N \times 30}$.
+
+\subsection{Dimensionality Reduction via PCA}
+To visualize waveform distributions and obtain a compact feature space for clustering, both $\mathbf{W}_{\text{ZF}}$ and the \texttt{Spikes.mat} matrix $\mathbf{W}_{\text{SP}} \in \mathbb{R}^{460 \times 60}$ are projected onto two dimensions via Principal Component Analysis (PCA). Given a mean-centered waveform matrix $\tilde{\mathbf{W}} = \mathbf{W} - \bar{\mathbf{w}}$, Singular Value Decomposition (SVD) yields $\tilde{\mathbf{W}} = \mathbf{U}\mathbf{\Sigma}\mathbf{V}^\top$. The two-dimensional embedding is computed as
+\begin{equation}
+    \mathbf{Z} = \tilde{\mathbf{W}}\mathbf{V}_{2},
+\end{equation}
+where $\mathbf{V}_{2} \in \mathbb{R}^{D \times 2}$ contains the top two right singular vectors.
+
+\subsection{From-Scratch Clustering Algorithms}
+All five clustering algorithms are implemented from scratch in Python using NumPy, with no reliance on pre-built clustering libraries:
+
+\begin{enumerate}
+    \item \textbf{K-Means (with multi-start K-Means++ initialization):} To mitigate sensitivity to random seeding, K-Means is executed with $n_{\text{init}} = 10$ independent restarts, retaining the partition with the lowest total within-cluster sum of squared distances (inertia). In each run, initial centroids are sampled sequentially with probability proportional to their squared Euclidean distance to the nearest existing centroid (K-Means++). The algorithm then alternates between assigning each point $\mathbf{z}_i$ to its closest centroid and updating each centroid $\boldsymbol{\mu}_k$ as the mean of its assigned points until centroid shift falls below $\tau = 10^{-4}$ or a maximum of $300$ iterations is reached.
+
+    \item \textbf{Agglomerative Hierarchical Clustering:} To avoid brute-force pairwise distance recomputation at each merge step, a full distance matrix $\mathbf{D} \in \mathbb{R}^{N \times N}$ is cached once and updated in-place using the Lance--Williams recurrence. Under Ward's linkage (initialized with squared Euclidean distances), merging clusters $i$ and $j$ of sizes $n_i, n_j$ updates the distance to every active cluster $k$ (of size $n_k$) via
+    \begin{equation}
+        d(i \cup j, k) = \frac{(n_i + n_k)\,d_{ik} + (n_j + n_k)\,d_{jk} - n_k\,d_{ij}}{n_i + n_j + n_k}.
+    \end{equation}
+    Cluster membership is tracked with a disjoint-set (union--find) structure until $k$ active clusters remain.
+
+    \item \textbf{Self-Organizing Map (SOM):} A $1 \times k$ lattice of competitive neurons with prototype vectors $\mathbf{w}_m$ is initialized from distinct randomly selected data points. To prevent poor initial placement, $n_{\text{init}} = 10$ independent runs are performed, retaining the map with the lowest quantization error (sum of squared distances from each sample to its Best Matching Unit [BMU]). In each run, over $E = 100$ epochs, each sample $\mathbf{z}_i$ selects its BMU $b = \arg\min_m \|\mathbf{z}_i - \mathbf{w}_m\|_2$, and all prototypes are updated via
+    \begin{equation}
+        \mathbf{w}_m \leftarrow \mathbf{w}_m + \eta(t)\,\exp\!\left(-\frac{\|r_m - r_b\|_2^2}{2\sigma(t)^2}\right)(\mathbf{z}_i - \mathbf{w}_m),
+    \end{equation}
+    where $r_m$ denotes the lattice coordinate of neuron $m$. The learning rate decays exponentially from $\eta_0 = 0.3$, while the neighborhood radius $\sigma(t)$ decays exponentially from $\sigma_0 = \max(\text{rows}, \text{cols}) / 3$ down to $0.1$ so that neighboring neurons decouple into specialized cluster prototypes.
+
+    \item \textbf{DBSCAN:} Using the precomputed Euclidean distance matrix, a point is labeled a \emph{core point} if at least $\text{minPts}$ points lie within radius $\varepsilon$. Clusters expand via breadth-first search over density-reachable neighbors, while points unreachable from any core point are assigned the noise label $-1$.
+
+    \item \textbf{Gaussian Mixture Model (GMM) via EM:} The data distribution is modeled as a weighted sum of $K$ multivariate Gaussians:
+    \begin{equation}
+        p(\mathbf{z}) = \sum_{k=1}^{K} \pi_k\,\mathcal{N}(\mathbf{z} \mid \boldsymbol{\mu}_k, \boldsymbol{\Sigma}_k).
+    \end{equation}
+    Means are initialized from the best multi-start K-Means++ solution ($n_{\text{init}} = 10$), and parameters are refined via Expectation--Maximization (EM) for up to $200$ iterations or until log-likelihood change falls below $10^{-4}$. In the E-step, log-responsibilities $\gamma_{ik}$ are computed with the log-sum-exp trick for numerical stability; in the M-step, $\pi_k$, $\boldsymbol{\mu}_k$, and regularized covariances $\boldsymbol{\Sigma}_k + 10^{-6}\mathbf{I}$ are updated. Final hard labels are assigned by $\arg\max_k \gamma_{ik}$.
+\end{enumerate}
+
+\subsection{Evaluation Metrics}
+Three internal validation indices are implemented from scratch to assess clustering quality (excluding DBSCAN noise points labeled $-1$ prior to evaluation):
+\begin{itemize}
+    \item \textbf{Silhouette Score ($S \in [-1, 1]$, higher is better):} Defined as the mean of $s(i) = (b(i) - a(i))/\max(a(i), b(i))$, where $a(i)$ is the mean intra-cluster distance and $b(i)$ is the lowest mean distance to any other cluster.
+    \item \textbf{Davies--Bouldin Index ($\text{DB} \in [0, \infty)$, lower is better):} Quantifies average similarity between each cluster and its most similar neighbor as $\frac{1}{K}\sum_{i=1}^K \max_{j \neq i} (s_i + s_j)/d(\boldsymbol{\mu}_i, \boldsymbol{\mu}_j)$, where $s_i$ is the mean distance of cluster $i$ members to centroid $\boldsymbol{\mu}_i$.
+    \item \textbf{Calinski--Harabasz Index ($\text{CH} \in [0, \infty)$, higher is better):} Measures the ratio of between-group dispersion ($\text{BGSS}$) to within-group dispersion ($\text{WGSS}$) adjusted for degrees of freedom:
+    \begin{equation}
+        \text{CH} = \frac{\text{BGSS} / (K - 1)}{\text{WGSS} / (N - K)}.
+    \end{equation}
+\end{itemize}
+
+% ==============================================================================
+% 3. RESULTS
+% ==============================================================================
+\section{Results}
+
+\subsection{Signal Preprocessing and Spike Detection}
+The continuous zebra finch recording (\texttt{Zebra\_finch\_data.mat}) was sampled at $f_s = 30{,}000\text{ Hz}$ over a duration of $315.90\text{ s}$ ($9{,}476{,}863$ samples), accompanied by an \texttt{Events} matrix of shape $(53, 2)$. Following 4th-order zero-phase Butterworth bandpass filtering ($250\text{--}3000\text{ Hz}$) and z-score normalization, the trace exhibited mean $\mu = -7.35 \times 10^{-18}$ and standard deviation $\sigma = 1.0000$. As shown in Figure~\ref{fig:preprocessing}, filtering eliminated the low-frequency baseline drift while accentuating sharp transient deflections.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{../fig1_preprocessing.png}
+    \caption{First $50\text{ ms}$ of the \texttt{Zebra\_finch\_data.mat} recording before (top) and after (bottom) $250\text{--}3000\text{ Hz}$ zero-phase Butterworth bandpass filtering and z-score normalization.}
+    \label{fig:preprocessing}
+\end{figure}
+
+Peak detection using $\text{minPeakHeight} = 3.000$ and $\text{minPeakDistance} = 30\text{ samples}$ ($1.0\text{ ms}$) identified $4{,}889$ valid spikes, producing a waveform matrix $\mathbf{W}_{\text{ZF}} \in \mathbb{R}^{4889 \times 30}$. Transposing \texttt{Spikes.mat} to its canonical orientation yielded $\mathbf{W}_{\text{SP}} \in \mathbb{R}^{460 \times 60}$ with zero missing values.
+
+\subsection{2D PCA Feature Projections}
+SVD-based PCA retained the vast majority of waveform variance in two dimensions for both datasets:
+\begin{itemize}
+    \item \textbf{Zebra Finch ($\mathbf{W}_{\text{ZF}}$):} $\text{PC1} = 59.95\%$, $\text{PC2} = 14.31\%$, totaling \textbf{74.26\%} of explained variance.
+    \item \textbf{\texttt{Spikes.mat} ($\mathbf{W}_{\text{SP}}$):} $89.3\%$ of total variance captured by the first two principal components.
+\end{itemize}
+As shown in Figure~\ref{fig:waveforms_pca}, the zebra finch waveforms project onto a single dense, overlapping cloud with several outlying points (including one extreme outlier near $\text{PC1} \approx -100, \text{PC2} \approx -80$), whereas \texttt{Spikes.mat} exhibits three clearly separated, compact, isotropic clusters in 2D PCA space.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{../fig2_waveforms_and_pca.png}
+    \caption{Overlaid spike waveforms with mean profile (left) and 2D PCA projections (right) for \texttt{Zebra\_finch\_data.mat} (top, $n=4{,}889$, $30$ samples) and \texttt{Spikes.mat} (bottom, $n=460$, $60$ samples).}
+    \label{fig:waveforms_pca}
+\end{figure}
+
+\subsection{Quantitative Clustering Performance}
+Table~\ref{tab:metrics} reports the internal validation metrics for all five from-scratch clustering algorithms after incorporating multi-start initialization ($n_{\text{init}} = 10$) into K-Means++ and SOM, and tuning DBSCAN for both datasets. Figures~\ref{fig:zf_clusters} and~\ref{fig:sp_clusters} visualize the resulting cluster assignments in 2D PCA space.
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Internal validation metrics for all five from-scratch clustering algorithms on \texttt{Zebra\_finch\_data.mat} and \texttt{Spikes.mat}. Higher Silhouette ($S$) and Calinski--Harabasz ($\text{CH}$) indicate better separation; lower Davies--Bouldin ($\text{DB}$) indicates better compactness.}
+    \label{tab:metrics}
+    \begin{tabular}{llccccc}
+        \toprule
+        \textbf{Dataset} & \textbf{Algorithm} & \textbf{Clusters} & \textbf{Noise} & \textbf{Silhouette ($\uparrow$)} & \textbf{DB Index ($\downarrow$)} & \textbf{CH Index ($\uparrow$)} \\
+        \midrule
+        \multirow{5}{*}{Zebra Finch}
+            & K-Means              & 3 & 0   & \textbf{0.3449} & 0.9065 & \textbf{5940.51} \\
+            & Hierarchical (Ward)  & 3 & 0   & 0.3169 & 0.9262 & 5518.61 \\
+            & SOM                  & 3 & 0   & 0.3446 & 0.9365 & 5872.04 \\
+            & DBSCAN               & 3 & 289 & 0.3158 & \textbf{0.5262} & 38.18 \\
+            & GMM (EM)             & 3 & 0   & 0.2699 & 1.2500 & 2065.87 \\
+        \midrule
+        \multirow{5}{*}{\texttt{Spikes.mat}}
+            & K-Means              & 3 & 0 & \textbf{0.7449} & 0.3635 & \textbf{3860.09} \\
+            & Hierarchical (Ward)  & 3 & 0 & 0.7336 & 0.3714 & 3482.84 \\
+            & SOM                  & 3 & 0 & \textbf{0.7449} & 0.3635 & \textbf{3860.09} \\
+            & DBSCAN               & 4 & 3 & 0.6460 & 0.3685 & 2876.65 \\
+            & GMM (EM)             & 3 & 0 & 0.7426 & \textbf{0.3625} & 3761.45 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+On \texttt{Zebra\_finch\_data.mat}, \textbf{K-Means} achieved the highest Silhouette Score ($0.3449$) and Calinski--Harabasz Index ($5940.51$), with the updated \textbf{SOM} matching it almost identically ($S = 0.3446$, $\text{CH} = 5872.04$), followed by \textbf{Hierarchical (Ward)} ($S = 0.3169$, $\text{CH} = 5518.61$). \textbf{DBSCAN} achieved the lowest Davies--Bouldin Index ($0.5262$) by isolating dense sub-regions and rejecting $289$ peripheral points as noise, though its very low $\text{CH}$ score ($38.18$) reflects an imbalanced partition dominated by one massive core cluster ($C0$).
+
+On \texttt{Spikes.mat}, multi-start initialization enabled \textbf{K-Means} and \textbf{SOM} to converge to the exact same optimal partition ($S = 0.7449$, $\text{DB} = 0.3635$, $\text{CH} = 3860.09$). \textbf{GMM (EM)} inherited the improved K-Means++ initialization and achieved the lowest Davies--Bouldin Index ($0.3625$) alongside a near-identical Silhouette Score ($0.7426$). \textbf{Hierarchical (Ward)} performed comparably ($S = 0.7336$, $\text{CH} = 3482.84$), while \textbf{DBSCAN} recovered the three primary blobs plus a small 4th cluster of bridge points ($C3$) and $3$ noise samples ($S = 0.6460$).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{../fig3_zf_clustering.png}
+    \caption{Clustering results in 2D PCA space for \texttt{Zebra\_finch\_data.mat} across all five from-scratch algorithms.}
+    \label{fig:zf_clusters}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{../fig4_spikes_clustering.png}
+    \caption{Clustering results in 2D PCA space for \texttt{Spikes.mat} ($460 \times 60$) across all five from-scratch algorithms.}
+    \label{fig:sp_clusters}
+\end{figure}
+
+\subsection{Parameter Sensitivity Analysis}
+
+\subsubsection{K-Means Sweep ($k = 2 \dots 8$) and Silhouette Diagrams}
+Figures~\ref{fig:kmeans_sweep} and~\ref{fig:silhouette_diagrams} display the validation curves and per-sample silhouette diagrams for K-Means. On \texttt{Spikes.mat}, $k = 3$ is unambiguously optimal: it maximizes Silhouette Score ($0.745$), minimizes Davies--Bouldin Index ($0.363$), and exhibits three broad, uniform silhouette bands with virtually no negative coefficients. In contrast, on \texttt{Zebra\_finch\_data.mat}, $k = 2$ yields the highest Silhouette Score ($0.706$) and lowest Davies--Bouldin Index ($0.49$) because the algorithm isolates the small high-amplitude tail/outlier group ($C1$) from the main body ($C0$); forcing $k \ge 3$ splits the continuous central cloud, causing the mean Silhouette Score to drop sharply to $0.345$ ($k=3$), $0.381$ ($k=4$), and $0.363$ ($k=5$).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{../fig5_kmeans_sweep.png}
+    \caption{K-Means parameter sweep over $k = 2, \dots, 8$ showing Silhouette Score and Davies--Bouldin Index for \texttt{Zebra\_finch\_data.mat} (left) and \texttt{Spikes.mat} (right).}
+    \label{fig:kmeans_sweep}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{../fig5b_silhouette_diagrams.png}
+    \caption{Per-sample K-Means silhouette diagrams for $k \in \{2, 3, 4, 5\}$ on \texttt{Zebra\_finch\_data.mat} (top) and \texttt{Spikes.mat} (bottom). Dashed red lines mark mean Silhouette Score.}
+    \label{fig:silhouette_diagrams}
+\end{figure}
+
+\subsubsection{DBSCAN Sweep ($\varepsilon$ and $\text{minPts}$)}
+Figure~\ref{fig:dbscan_sweep} illustrates the cluster-count heatmap for DBSCAN on \texttt{Spikes.mat}. At a small radius ($\varepsilon = 0.2$), increasing $\text{minPts}$ from $3$ to $5$, $8$, and $12$ systematically suppresses spurious micro-clusters, reducing the cluster count from $5$ to $4$ and stabilizing at the true $3$ clusters for $\text{minPts} \ge 8$. For all $\varepsilon \ge 0.4$, the two closer left-hand blobs merge into a single density-connected component, leaving exactly $2$ clusters across all tested $\text{minPts}$ values.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.58\textwidth]{../fig6_dbscan_sweep.png}
+    \caption{Heatmap of the number of clusters discovered by DBSCAN on \texttt{Spikes.mat} across $\varepsilon \in \{0.2, \dots, 1.0\}$ and $\text{minPts} \in \{3, 5, 8, 12\}$.}
+    \label{fig:dbscan_sweep}
+\end{figure}
+
+\subsection{Stimulus Distribution Across Zebra Finch Clusters}
+Figure~\ref{fig:stimulus_dist} shows the stacked distribution of acoustic stimulus conditions (\textbf{BOS}, \textbf{Tones}, \textbf{White Noise}, and \textbf{Pre-stim}) across the three K-Means clusters of \texttt{Zebra\_finch\_data.mat}. Cluster~2 contains the largest total spike count ($\approx 2{,}410$ spikes), followed by Cluster~1 ($\approx 1{,}880$) and Cluster~0 ($\approx 595$). Crucially, all three acoustic stimuli are represented in comparable relative proportions across every cluster—\textbf{Tones} accounts for the largest share in each cluster, followed by \textbf{White Noise} and \textbf{BOS}—with no single cluster exclusively selective for one stimulus category.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\textwidth]{../fig7_stimulus_distribution.png}
+    \caption{Distribution of stimulus conditions (BOS, Tones, White Noise, and Pre-stim) across the three K-Means clusters in \texttt{Zebra\_finch\_data.mat}.}
+    \label{fig:stimulus_dist}
+\end{figure}
+
+% ==============================================================================
+% 4. DISCUSSION
+% ==============================================================================
+\section{Discussion}
+
+\subsection{Answers to Analytical Questions}
+
+\begin{enumerate}
+    \item \textbf{Which algorithm achieves the best spike separation, and why?} \\
+    On \texttt{Spikes.mat}, \textbf{K-Means} and \textbf{SOM} (both with multi-start initialization) tied for the highest Silhouette ($0.7449$) and Calinski--Harabasz ($3860.09$) scores, with \textbf{GMM (EM)} achieving the lowest Davies--Bouldin Index ($0.3625$). Because the three clusters in \texttt{Spikes.mat} are compact, roughly spherical, and well separated in 2D PCA space ($89.3\%$ variance), centroid-based and Gaussian models match the underlying geometry ideally. On \texttt{Zebra\_finch\_data.mat}, \textbf{K-Means} ($S = 0.3449$, $\text{CH} = 5940.51$) and \textbf{SOM} ($S = 0.3446$, $\text{CH} = 5872.04$) again delivered the most balanced partitions; \textbf{DBSCAN} achieved the lowest Davies--Bouldin Index ($0.5262$) by pruning $289$ peripheral points, but collapsed most of the dense core into a single dominant cluster ($\text{CH} = 38.18$).
+
+    \item \textbf{Why does the exact same pipeline yield different results on the two datasets?} \\
+    The divergence stems from intrinsic differences in signal-to-noise ratio (SNR), alignment quality, and cluster geometry. \texttt{Spikes.mat} consists of curated, pre-aligned 60-sample waveforms from three distinct units, allowing 2D PCA to capture $89.3\%$ of variance and form three non-overlapping blobs. In contrast, \texttt{Zebra\_finch\_data.mat} is a raw continuous recording thresholded automatically at $3\sigma$, which captures background noise crossings, overlapping multi-unit spikes, and boundary artifacts (such as the initial step transient at $\sim 3.5\text{ ms}$). Consequently, 2D PCA retains less variance ($74.26\%$) and produces a single continuous cloud rather than isolated islands.
+
+    \item \textbf{How does the number of clusters ($k$) affect K-Means?} \\
+    When genuine discrete clusters exist (\texttt{Spikes.mat}), Silhouette Score peaks sharply at the true cardinality ($k = 3$, $S = 0.745$) while Davies--Bouldin reaches its minimum ($0.363$); over-segmenting ($k \ge 4$) splits cohesive blobs and degrades both metrics. When the feature space forms a continuous cloud with outliers (\texttt{Zebra\_finch\_data.mat}), internal indices favor $k = 2$ ($S = 0.706$) simply by isolating a small peripheral subset from the main mass, while higher $k$ values impose arbitrary Voronoi boundaries through dense regions.
+
+    \item \textbf{How do $\varepsilon$ and $\text{minPts}$ affect DBSCAN?} \\
+    DBSCAN is highly sensitive to the ratio between neighborhood radius $\varepsilon$ and local point density. On \texttt{Spikes.mat}, a tight radius ($\varepsilon = 0.2$) with low $\text{minPts} = 3$ over-fragments the space into $5$ clusters, whereas increasing $\text{minPts}$ to $8\text{--}12$ suppresses sparse bridge points and recovers the exact $3$ biological units. Increasing $\varepsilon \ge 0.4$ bridges the gap between the two left-hand clusters, collapsing the solution to $2$ clusters regardless of $\text{minPts}$.
+
+    \item \textbf{Do spikes evoked by BOS, Tones, and White Noise form distinct cluster patterns?} \\
+    Visual and count-based inspection of Figure~\ref{fig:stimulus_dist} indicates that \textbf{all three stimuli appear in similar relative proportions across Clusters~0, 1, and 2}, with Tones contributing the most spikes and BOS the fewest in every cluster. Because spike waveform shape primarily reflects a neuron's biophysical properties and distance from the recording electrode rather than the acoustic stimulus identity, it is physiologically expected that individual putative neurons fire in response to multiple stimuli. Stimulus selectivity is therefore more likely encoded in \emph{firing rate} or \emph{temporal spike timing} relative to stimulus onset rather than in waveform morphology alone.
+\end{enumerate}
+
+\subsection{Limitations and Methodological Notes}
+Multi-start initialization proved critical for both K-Means++ and SOM: without restarts, a single unlucky seed caused K-Means++ (and consequently GMM initialized from it) to split one right-hand blob on \texttt{Spikes.mat} while merging the two left-hand blobs. Additionally, our spike-detection step in \texttt{Zebra\_finch\_data.mat} operates strictly on positive peaks above $+3\sigma$ and retains the initial $3.5\text{ ms}$ filter-ringing artifact; incorporating artifact rejection or negative-peak detection would likely yield cleaner putative units.
+
+% ==============================================================================
+% 5. CONCLUSION
+% ==============================================================================
+\section{Conclusion}
+In this study, we built a complete, from-scratch spike-sorting and evaluation pipeline in Python and benchmarked five clustering algorithms—K-Means, Ward Agglomerative Hierarchical Clustering (with Lance--Williams distance-matrix updates), SOM, DBSCAN, and GMM (EM)—on \texttt{Zebra\_finch\_data.mat} and \texttt{Spikes.mat}. On well-separated, pre-aligned waveforms (\texttt{Spikes.mat}), all five methods successfully recovered the three-unit structure, led by multi-start K-Means and SOM ($S = 0.7449$) alongside GMM ($S = 0.7426$, $\text{DB} = 0.3625$). On the noisier, continuously recorded zebra finch dataset, K-Means and SOM again provided the most balanced partitions ($S \approx 0.345$), while parameter sweeps highlighted how both $k$ and $(\varepsilon, \text{minPts})$ must be matched to the underlying data density. Finally, stimulus cross-tabulation demonstrated that BOS, Tones, and White Noise share similar proportions across all three zebra finch clusters, confirming that waveform clustering separates putative units by shape rather than directly partitioning stimulus classes.
+
+\end{document}

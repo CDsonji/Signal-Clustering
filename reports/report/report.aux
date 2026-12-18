@@ -1,0 +1,44 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand*\HyPL@Entry[1]{}
+\HyPL@Entry{0<</S/D>>}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Introduction}{1}{section.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}Materials and Methods}{2}{section.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.1}Datasets}{2}{subsection.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.2}Signal Preprocessing}{2}{subsection.2.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.3}Spike Detection and Waveform Extraction}{2}{subsection.2.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.4}Dimensionality Reduction via PCA}{3}{subsection.2.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.5}From-Scratch Clustering Algorithms}{3}{subsection.2.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.6}Evaluation Metrics}{4}{subsection.2.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3}Results}{4}{section.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}Signal Preprocessing and Spike Detection}{4}{subsection.3.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces First $50\text  { ms}$ of the \texttt  {Zebra\_finch\_data.mat} recording before (top) and after (bottom) $250\text  {--}3000\text  { Hz}$ zero-phase Butterworth bandpass filtering and z-score normalization.}}{5}{figure.caption.1}\protected@file@percent }
+\providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
+\newlabel{fig:preprocessing}{{1}{5}{First $50\text { ms}$ of the \texttt {Zebra\_finch\_data.mat} recording before (top) and after (bottom) $250\text {--}3000\text { Hz}$ zero-phase Butterworth bandpass filtering and z-score normalization}{figure.caption.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}2D PCA Feature Projections}{5}{subsection.3.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Overlaid spike waveforms with mean profile (left) and 2D PCA projections (right) for \texttt  {Zebra\_finch\_data.mat} (top, $n=4{,}889$, $30$ samples) and \texttt  {Spikes.mat} (bottom, $n=460$, $60$ samples).}}{6}{figure.caption.2}\protected@file@percent }
+\newlabel{fig:waveforms_pca}{{2}{6}{Overlaid spike waveforms with mean profile (left) and 2D PCA projections (right) for \texttt {Zebra\_finch\_data.mat} (top, $n=4{,}889$, $30$ samples) and \texttt {Spikes.mat} (bottom, $n=460$, $60$ samples)}{figure.caption.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.3}Quantitative Clustering Performance}{6}{subsection.3.3}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Internal validation metrics for all five from-scratch clustering algorithms on \texttt  {Zebra\_finch\_data.mat} and \texttt  {Spikes.mat}. Higher Silhouette ($S$) and Calinski--Harabasz ($\text  {CH}$) indicate better separation; lower Davies--Bouldin ($\text  {DB}$) indicates better compactness.}}{6}{table.caption.3}\protected@file@percent }
+\newlabel{tab:metrics}{{1}{6}{Internal validation metrics for all five from-scratch clustering algorithms on \texttt {Zebra\_finch\_data.mat} and \texttt {Spikes.mat}. Higher Silhouette ($S$) and Calinski--Harabasz ($\text {CH}$) indicate better separation; lower Davies--Bouldin ($\text {DB}$) indicates better compactness}{table.caption.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Clustering results in 2D PCA space for \texttt  {Zebra\_finch\_data.mat} across all five from-scratch algorithms.}}{7}{figure.caption.4}\protected@file@percent }
+\newlabel{fig:zf_clusters}{{3}{7}{Clustering results in 2D PCA space for \texttt {Zebra\_finch\_data.mat} across all five from-scratch algorithms}{figure.caption.4}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Clustering results in 2D PCA space for \texttt  {Spikes.mat} ($460 \times 60$) across all five from-scratch algorithms.}}{7}{figure.caption.5}\protected@file@percent }
+\newlabel{fig:sp_clusters}{{4}{7}{Clustering results in 2D PCA space for \texttt {Spikes.mat} ($460 \times 60$) across all five from-scratch algorithms}{figure.caption.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.4}Parameter Sensitivity Analysis}{7}{subsection.3.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.4.1}K-Means Sweep ($k = 2 \dots  8$) and Silhouette Diagrams}{7}{subsubsection.3.4.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces K-Means parameter sweep over $k = 2, \dots  , 8$ showing Silhouette Score and Davies--Bouldin Index for \texttt  {Zebra\_finch\_data.mat} (left) and \texttt  {Spikes.mat} (right).}}{8}{figure.caption.6}\protected@file@percent }
+\newlabel{fig:kmeans_sweep}{{5}{8}{K-Means parameter sweep over $k = 2, \dots , 8$ showing Silhouette Score and Davies--Bouldin Index for \texttt {Zebra\_finch\_data.mat} (left) and \texttt {Spikes.mat} (right)}{figure.caption.6}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces Per-sample K-Means silhouette diagrams for $k \in \{2, 3, 4, 5\}$ on \texttt  {Zebra\_finch\_data.mat} (top) and \texttt  {Spikes.mat} (bottom). Dashed red lines mark mean Silhouette Score.}}{8}{figure.caption.7}\protected@file@percent }
+\newlabel{fig:silhouette_diagrams}{{6}{8}{Per-sample K-Means silhouette diagrams for $k \in \{2, 3, 4, 5\}$ on \texttt {Zebra\_finch\_data.mat} (top) and \texttt {Spikes.mat} (bottom). Dashed red lines mark mean Silhouette Score}{figure.caption.7}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.4.2}DBSCAN Sweep ($\varepsilon $ and $\text  {minPts}$)}{8}{subsubsection.3.4.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces Heatmap of the number of clusters discovered by DBSCAN on \texttt  {Spikes.mat} across $\varepsilon \in \{0.2, \dots  , 1.0\}$ and $\text  {minPts} \in \{3, 5, 8, 12\}$.}}{9}{figure.caption.8}\protected@file@percent }
+\newlabel{fig:dbscan_sweep}{{7}{9}{Heatmap of the number of clusters discovered by DBSCAN on \texttt {Spikes.mat} across $\varepsilon \in \{0.2, \dots , 1.0\}$ and $\text {minPts} \in \{3, 5, 8, 12\}$}{figure.caption.8}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.5}Stimulus Distribution Across Zebra Finch Clusters}{9}{subsection.3.5}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {8}{\ignorespaces Distribution of stimulus conditions (BOS, Tones, White Noise, and Pre-stim) across the three K-Means clusters in \texttt  {Zebra\_finch\_data.mat}.}}{9}{figure.caption.9}\protected@file@percent }
+\newlabel{fig:stimulus_dist}{{8}{9}{Distribution of stimulus conditions (BOS, Tones, White Noise, and Pre-stim) across the three K-Means clusters in \texttt {Zebra\_finch\_data.mat}}{figure.caption.9}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {4}Discussion}{9}{section.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}Answers to Analytical Questions}{9}{subsection.4.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}Limitations and Methodological Notes}{10}{subsection.4.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {5}Conclusion}{11}{section.5}\protected@file@percent }
+\gdef \@abspage@last{11}
